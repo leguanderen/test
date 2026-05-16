@@ -18,6 +18,10 @@ public class MyService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && intent.hasExtra("progress")) {
+            int progress = intent.getIntExtra("progress", 0);
+            mediaPlayer.seekTo(progress);
+        }
         mediaPlayer.start(); // Bắt đầu phát nhạc
         return START_STICKY;
     }

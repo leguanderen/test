@@ -3,25 +3,36 @@ package com.example.music;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.SeekBar;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import java.util.Locale;
+
 public class MainActivity extends AppCompatActivity {
 
     Button button;
+    Button nextButton;
+    Button themeButton;
     ImageView imageView;
     Context context;
     SeekBar seekBar;
+    TextView timeTextView;
     boolean isPlaying = false;
+    
+    String currentImageUrl = "https://static-cse.canva.com/blob/1379502/1600w-1Nr6gsUndKw.jpg";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,76 +40,80 @@ public class MainActivity extends AppCompatActivity {
         context = this;
         setContentView(R.layout.activity_main);
         button = findViewById(R.id.button);
+        nextButton = findViewById(R.id.nextButton);
+        themeButton = findViewById(R.id.themeButton);
         imageView = findViewById(R.id.imageView);
         seekBar = findViewById(R.id.seekBar);
-        String imageUrl = "https://static-cse.canva.com/blob/1379502/1600w-1Nr6gsUndKw.jpg";
-        MyThread myThread = new MyThread(imageUrl, context);
+        timeTextView = findViewById(R.id.timeTextView);
+
+        // Khôi phục trạng thái từ SharedPreferences (cho trường hợp kill app)
+        SharedPreferences pref = getSharedPreferences("MusicPrefs", MODE_PRIVATE);
+        currentImageUrl = pref.getString("current_image_url", currentImageUrl);
+        int savedProgress = pref.getInt("progress", 0);
+
+        // Khôi phục URL ảnh nếu có từ savedInstanceState (cho trường hợp xoay màn hình)
+        if (savedInstanceState != null) {
+            currentImageUrl = savedInstanceState.getString("current_image_url");
+        }
+
+        // Tải ảnh bìa
+        MyThread myThread = new MyThread(currentImageUrl, context);
         myThread.start();
+
+        // Hiển thị tiến trình đã lưu lên giao diện ngay cả khi chưa nhấn Play
+        seekBar.setProgress(savedProgress);
+        updateTimeText(savedProgress);
+
+        // Đồng bộ trạng thái giao diện với MediaPlayer đang chạy trong Service
+        if (MyService.mediaPlayer != null && MyService.mediaPlayer.isPlaying()) {
+            isPlaying = true;
+            button.setText("Pause");
+            updateSeekBar();
+        }
+
+        themeButton.setOnClickListener(view -> {
+            int currentNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            if (currentNightMode == Configuration.UI_MODE_NIGHT_YES) {
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+            } else {
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+            }
+        });
+
         button.setOnClickListener(view -> {
-//            Tải ảnh ở Main Thread
-//            try {
-//                String imageUrl = "https://cdnphoto.dantri.com.vn/dKwEgIQxv3uy11cnK2u6MzeHakA=/thumb_w/1920/2024/02/08/truong-dinh-minh-1707392151116.jpeg";
-//                URL url = new URL(imageUrl);
-//                HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
-//                connection.connect();
-//                InputStream is = connection.getInputStream();
-//                Bitmap bitmap = BitmapFactory.decodeStream(is);
-//                imageView.setImageBitmap(bitmap);
-//            } catch (Exception e) {
-//                throw new RuntimeException(e);
-//            }
-
-//            Tải ảnh ở Background Thread
-//            String imageUrl = "https://cdnphoto.dantri.com.vn/dKwEgIQxv3uy11cnK2u6MzeHakA=/thumb_w/1920/2024/02/08/truong-dinh-minh-1707392151116.jpeg";
-//            MyThread myThread = new MyThread(imageUrl, context);
-//            myThread.start();
-
-//            Sử dụng TheadPool để tải 6 ảnh
-//            String[] imageUrls = {
-//                    "https://cdnphoto.dantri.com.vn/dKwEgIQxv3uy11cnK2u6MzeHakA=/thumb_w/1920/2024/02/08/truong-dinh-minh-1707392151116.jpeg",
-//                    "https://cdnphoto.dantri.com.vn/MYYEaximEv2miV5mHaPwIqMGCbs=/thumb_w/1920/2024/02/08/khanh-5-1707392071293.jpeg",
-//                    "https://cdnphoto.dantri.com.vn/yMgz_lQ5ENSQ6Rt4IqMt9McMBD4=/thumb_w/1920/2024/02/08/nguyen-chi-nam-1707392151775.jpeg",
-//                    "https://cdnphoto.dantri.com.vn/5DzKjBbhd0jlQYYiesx8l8wAIpE=/thumb_w/1920/2024/02/08/khanh-phan-1707392069747.jpeg",
-//                    "https://cdnphoto.dantri.com.vn/5H40ie2jFK8vG7ZQr1coIN8cBTk=/thumb_w/1920/2024/02/08/chi-nam-1-1707392151754.jpeg",
-//                    "https://cdnphoto.dantri.com.vn/8StTUh5H2ksYjb-On20KRSoV-24=/thumb_w/1920/2024/02/08/truong-minh-2-1707392151040.jpeg",
-//                    "https://cdnphoto.dantri.com.vn/BUvPkO7gHuLPldq4ho3TO0BkSl4=/thumb_w/1920/2024/02/08/nguyen-chi-nam-1707408239678.jpeg",
-//                    "https://cdnphoto.dantri.com.vn/y1e9r3JFky_sdgiADX4s1KxHAmc=/thumb_w/1920/2024/02/08/41783510043353411433580056253162888351545955n-1707392151094.jpeg"
-//            };
-//            int numberOfCores = Runtime.getRuntime().availableProcessors();
-//            ExecutorService executorService = Executors.newFixedThreadPool(numberOfCores);
-//            for (String url : imageUrls) {
-//                executorService.submit(new MyThread(url, context));
-//            }
-
-//          Tạo Worker chạy 1 lần
-//            WorkRequest builder = new OneTimeWorkRequest.Builder(MyWorker.class).build();
-//            WorkManager workManager = WorkManager.getInstance(context);
-//            workManager.enqueue(builder);
-
-//          Tạo Worker chạy định kỳ
-//            PeriodicWorkRequest.Builder builder = new PeriodicWorkRequest.Builder(MyWorker.class, 2, TimeUnit.MINUTES);
-//            WorkManager workManager = WorkManager.getInstance(context);
-//            workManager.enqueue(builder.build());
-
-//          Khởi động Service để phát nhạc
-//            startService(new Intent(this, MyService.class));
-
-//          Hiển thị Notification
-//            if (ActivityCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-//                NotificationManagerCompat notificationManager = NotificationManagerCompat.from(context);
-//                NotificationCompat.Builder builder = new NotificationCompat.Builder(this, "default")
-//                        .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Tiêu đề")
-//                        .setContentText("Nội dung")
-//                        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-//                        .setSound(null);
-//                notificationManager.notify(1, builder.build());
-//            }
-
             if (isPlaying) {
                 if (MyService.mediaPlayer != null && MyService.mediaPlayer.isPlaying()) {
                     MyService.mediaPlayer.pause();
                     isPlaying = false;
                     button.setText("Play");
+                    // Lưu lại tiến trình khi nhấn Pause
+                    saveProgress();
+                }
+            } else {
+                startService(new Intent(this, MyService.class));
+                isPlaying = true;
+                button.setText("Pause");
+                updateSeekBar();
+            }
+        });
+
+        nextButton.setOnClickListener(view -> {
+            currentImageUrl = "https://abbasite.com/uploads/2018/04/262.jpg";
+            new MyThread(currentImageUrl, context).start();
+
+            // Lưu URL ảnh mới vào SharedPreferences
+            getSharedPreferences("MusicPrefs", MODE_PRIVATE).edit()
+                    .putString("current_image_url", currentImageUrl)
+                    .putInt("progress", 0) // Reset tiến trình về 0
+                    .apply();
+
+            if (MyService.mediaPlayer != null) {
+                MyService.mediaPlayer.seekTo(0);
+                if (!MyService.mediaPlayer.isPlaying()) {
+                    MyService.mediaPlayer.start();
+                    isPlaying = true;
+                    button.setText("Pause");
+                    updateSeekBar();
                 }
             } else {
                 startService(new Intent(this, MyService.class));
@@ -113,15 +128,21 @@ public class MainActivity extends AppCompatActivity {
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser && MyService.mediaPlayer != null) {
                     MyService.mediaPlayer.seekTo(progress);
+                    updateTimeText(progress);
+                    saveProgress();
                 }
             }
             @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
+            public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
+            public void onStopTrackingTouch(SeekBar seekBar) {}
         });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString("current_image_url", currentImageUrl);
     }
 
     @Override
@@ -135,19 +156,41 @@ public class MainActivity extends AppCompatActivity {
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (MyService.mediaPlayer != null && MyService.mediaPlayer.isPlaying()) {
-                    isPlaying = true;
-                    seekBar.setMax(MyService.mediaPlayer.getDuration());
-                    seekBar.setProgress(MyService.mediaPlayer.getCurrentPosition());
+                if (MyService.mediaPlayer != null) {
+                    int currentPosition = MyService.mediaPlayer.getCurrentPosition();
+                    if (MyService.mediaPlayer.isPlaying()) {
+                        isPlaying = true;
+                        seekBar.setMax(MyService.mediaPlayer.getDuration());
+                        seekBar.setProgress(currentPosition);
+                        updateTimeText(currentPosition);
+                        // Lưu tiến trình liên tục khi đang phát
+                        saveProgress();
+                    }
                 }
-                handler.postDelayed(this, 1000); // Cập nhật seekbar mỗi 1 giây
+                handler.postDelayed(this, 1000);
             }
         }, 0);
+    }
+
+    private void saveProgress() {
+        if (MyService.mediaPlayer != null) {
+            getSharedPreferences("MusicPrefs", MODE_PRIVATE).edit()
+                    .putInt("progress", MyService.mediaPlayer.getCurrentPosition())
+                    .putString("current_image_url", currentImageUrl)
+                    .apply();
+        }
+    }
+
+    private void updateTimeText(int currentMillis) {
+        int seconds = (currentMillis / 1000) % 60;
+        int minutes = (currentMillis / (1000 * 60)) % 60;
+        timeTextView.setText(String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds));
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        saveProgress();
         if (isPlaying && ActivityCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             Intent notificationIntent = new Intent(context, MainActivity.class);
             notificationIntent.setAction(Intent.ACTION_MAIN);
